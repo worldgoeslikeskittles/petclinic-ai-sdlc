@@ -35,7 +35,8 @@ public class PetClinicRuntimeHints implements RuntimeHintsRegistrar {
 	@Override
 	public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
 		hints.resources().registerPattern("db/*"); // https://github.com/spring-projects/spring-boot/issues/32654
-		hints.resources().registerPattern("db/*/*"); // nested db/{h2,postgres}
+		hints.resources().registerPattern("db/*/*"); // nested db/migration/*
+		hints.resources().registerPattern("db/migration/*/*"); // Flyway per vendor
 		hints.resources().registerPattern("messages/*");
 		hints.reflection().registerType(BaseEntity.class, typeHint -> typeHint.withJavaSerialization(true));
 		hints.reflection().registerType(Person.class, typeHint -> typeHint.withJavaSerialization(true));

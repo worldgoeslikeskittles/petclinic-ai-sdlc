@@ -61,7 +61,8 @@ class PostgresIntegrationTests {
 
 	@Test
 	void flywayMigrationsApplied() {
-		Integer applied = jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class);
+		Integer applied = jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success",
+				Integer.class);
 		assertThat(applied).isGreaterThanOrEqualTo(1);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM vets", Integer.class)).isEqualTo(6);
 	}
