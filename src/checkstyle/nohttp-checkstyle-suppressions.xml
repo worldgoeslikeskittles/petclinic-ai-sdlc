@@ -9,4 +9,7 @@
 	<suppress files="target[\\/].*" checks=".*"/>
 	<suppress files="\.gradle[\\/].*" checks=".*"/>
 	<suppress files=".+\.(jar|git|ico|p12|gif|jks|jpg|svg|log)" checks="NoHttp"/>
+	<!-- Demo stand: local *.localhost URLs are expected in agent docs, tools and e2e tests -->
+	<suppress files="(e2e|docs|tools|\.claude)[\\/].*" checks="NoHttp"/>
+	<suppress files="CLAUDE\.md" checks="NoHttp"/>
 </suppressions>
