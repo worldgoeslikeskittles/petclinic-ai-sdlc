@@ -31,6 +31,9 @@ jobs:
         run: |
           version=$(sed -n 's/^build.version=//p' target/classes/META-INF/build-info.properties)
           tag="${version}-$(git rev-parse --short=7 HEAD)"
+          # Reproducible builds give the jar a fixed mtime (and often the same size): BuildKit's incremental
+          # context sync would then treat it as unchanged and reuse the cached COPY layer with the old jar.
+          touch target/spring-petclinic-*.jar
           docker build -t "petclinic:${tag}" .
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "### Image \`petclinic:${tag}\`" >> "$GITHUB_STEP_SUMMARY"
