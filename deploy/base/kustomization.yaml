@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Secret "petclinic-db" (username/password) is NOT stored in git:
+# it is created in each namespace by the stand scripts (C:\demo\infra\setup-k8s.ps1).
+resources:
+  - postgres.yaml
+  - petclinic.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: petclinic
+    includeSelectors: false
+
+images:
+  - name: petclinic
+    newTag: replaced-by-overlay
