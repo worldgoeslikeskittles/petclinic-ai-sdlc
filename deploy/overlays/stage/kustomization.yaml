@@ -9,7 +9,7 @@ resources:
 # Updated automatically by .github/workflows/deliver.yml on every push to main.
 images:
   - name: petclinic
-    newTag: 1.0.0-c5cbfda
+    newTag: 1.0.0-f26aea4
 
 configMapGenerator:
   - name: petclinic-config
