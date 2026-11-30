@@ -16,6 +16,17 @@ spec:
         app.kubernetes.io/name: petclinic
     spec:
       terminationGracePeriodSeconds: 20
+      initContainers:
+        - name: wait-for-db
+          image: postgres:18-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432 -q; do echo waiting for postgres; sleep 2; done"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
       containers:
         - name: petclinic
           # Built by CI into the moby engine of Rancher Desktop, visible to k3s without a registry.
