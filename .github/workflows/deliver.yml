@@ -1,0 +1,59 @@
+name: deliver
+
+# Push to main -> jar + image petclinic:<version>-<sha> -> ci-bot commits the new tag into the stage
+# overlay with [skip ci] (GitHub skips workflows for such commits) -> Argo CD rolls out stage.
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deliver
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deliver:
+    name: deliver
+    runs-on: [self-hosted, petclinic]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Build jar
+        run: ./mvnw -B -ntp package -DskipTests
+
+      - name: Build image
+        id: image
+        run: |
+          version=$(sed -n 's/^build.version=//p' target/classes/META-INF/build-info.properties)
+          tag="${version}-$(git rev-parse --short=7 HEAD)"
+          docker build -t "petclinic:${tag}" .
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "### Image \`petclinic:${tag}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update stage overlay (ci-bot)
+        env:
+          TAG: ${{ steps.image.outputs.tag }}
+          CI_BOT_SSH_KEY: ${{ secrets.CI_BOT_SSH_KEY }}
+          REPO: ${{ github.repository }}
+        run: |
+          key="$RUNNER_TEMP/ci_bot_key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$CI_BOT_SSH_KEY" > "$key"; chmod 600 "$key"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git remote set-url origin "git@github.com:${REPO}.git"
+          for attempt in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            sed -i "s/^\( *newTag:\).*/\1 ${TAG}/" deploy/overlays/stage/kustomization.yaml
+            if git diff --quiet; then echo "Stage already at ${TAG}"; exit 0; fi
+            git commit -q -am "[skip ci] stage: petclinic:${TAG}"
+            if git push -q origin HEAD:main; then echo "Stage -> petclinic:${TAG}"; exit 0; fi
+            echo "push rejected, retry ${attempt}"; sleep 3
+          done
+          exit 1

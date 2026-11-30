@@ -1,0 +1,57 @@
+name: ci
+
+# Required status check "ci" for main and prod (repository rulesets).
+on:
+  pull_request:
+    branches: [main, prod]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci
+    runs-on: [self-hosted, petclinic]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # ---------- PR into main: build, tests, static analysis ----------
+      - name: Build and test (mvnw verify)
+        if: github.base_ref == 'main'
+        run: ./mvnw -B -ntp verify
+
+      - name: Semgrep (p/java, ERROR severity blocks)
+        if: github.base_ref == 'main'
+        run: |
+          # The workspace lives inside the runner container, so the sources are streamed
+          # to the Semgrep container via tar instead of a bind mount.
+          tar -c --exclude=./target --exclude=./.git . | docker run --rm -i semgrep/semgrep:latest sh -c \
+            'mkdir -p /src && tar -x -C /src && cd /src && semgrep scan --config p/java --severity ERROR --error --metrics off --quiet'
+
+      # ---------- PR into prod (release): only the prod image tag may change ----------
+      - name: Release PR touches only deploy/overlays/prod
+        if: github.base_ref == 'prod'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA"...HEAD)
+          echo "Changed files:"; echo "$changed"
+          if [ "$changed" != "deploy/overlays/prod/kustomization.yaml" ]; then
+            echo "::error::A release PR into prod may change only deploy/overlays/prod/kustomization.yaml"
+            exit 1
+          fi
+
+      - name: Release image exists (built by deliver)
+        if: github.base_ref == 'prod'
+        run: |
+          tag=$(sed -n 's/^ *newTag: *//p' deploy/overlays/prod/kustomization.yaml)
+          echo "Release image: petclinic:$tag"
+          docker image inspect "petclinic:$tag" --format 'created {{.Created}}'

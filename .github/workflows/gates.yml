@@ -1,0 +1,61 @@
+name: gates
+
+# Required status check "gates": human approvals are modelled with labels (single GitHub account).
+#   PR into main -> "✅ architect"
+#   PR into prod -> "✅ qa" and "✅ release"
+# New commits in a PR remove approval labels (stale approvals are dismissed).
+on:
+  pull_request:
+    branches: [main, prod]
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
+
+concurrency:
+  group: gates-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  gates:
+    name: gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dismiss stale approvals on new commits
+        if: github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          for label in "✅ architect" "✅ qa" "✅ release"; do
+            if gh pr view "$PR" -R "$REPO" --json labels --jq '.labels[].name' | grep -qxF "$label"; then
+              gh pr edit "$PR" -R "$REPO" --remove-label "$label"
+              echo "Removed stale approval: $label"
+            fi
+          done
+
+      - name: Check approvals
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          labels=$(gh pr view "$PR" -R "$REPO" --json labels --jq '.labels[].name')
+          case "$BASE" in
+            main) required=("✅ architect") ;;
+            prod) required=("✅ qa" "✅ release") ;;
+            *)    required=() ;;
+          esac
+          missing=0
+          for r in "${required[@]}"; do
+            if grep -qxF "$r" <<< "$labels"; then echo "OK      $r"; else echo "MISSING $r"; missing=1; fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Waiting for approval: ${required[*]}"
+            exit 1
+          fi
