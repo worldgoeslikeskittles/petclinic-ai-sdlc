@@ -1,6 +1,24 @@
+# Normalize line endings: LF in the repository and in working trees (also on Windows).
+* text=auto eol=lf
+
+# Unix scripts and manifests must stay LF (they run inside Linux containers).
 /mvnw           text eol=lf
-*.cmd           text eol=crlf
+*.sh            text eol=lf
+*.yaml          text eol=lf
+*.yml           text eol=lf
 *.java          text eol=lf
 
-/gradlew        text eol=lf
+# Windows scripts need CRLF.
+*.cmd           text eol=crlf
 *.bat           text eol=crlf
+*.ps1           text eol=crlf
+
+# Binary files.
+*.png           binary
+*.jpg           binary
+*.ico           binary
+*.jar           binary
+*.eot           binary
+*.ttf           binary
+*.woff          binary
+*.woff2         binary

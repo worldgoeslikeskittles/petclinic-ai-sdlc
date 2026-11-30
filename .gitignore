@@ -50,3 +50,10 @@ _site/
 ### JMeter ###
 jmeter.log
 *.jtl
+
+### Demo stand ###
+.secrets/
+.env
+node_modules/
+e2e/test-results/
+e2e/playwright-report/
